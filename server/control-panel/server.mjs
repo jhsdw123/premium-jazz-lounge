@@ -3229,10 +3229,14 @@ const PATH_B_LANGUAGES = [
   'ru', 'nl', 'th', 'vi', 'id', 'ms', 'tl',
 ];  // 16개 (en 제외 — Path B default)
 
+// 자매 채널 홍보 줄 (2026-11-30) — 기존 영상 소급은 tools/pnl-promo/add-pnl-link.mjs (같은 문구 유지할 것)
+const PNL_PROMO_LINE = '🎷 NEW sister channel: Noir Jazz 24/7 LIVE → https://www.youtube.com/@PremiumNoirLounge/live';
+
 // 영어 풀 description — Path A 의 영어 영상과 동일 (헤더 + 본문 + 멤버십 + 타임라인 + about + 크레딧 + 연락처 + 저작권 + 해시태그)
 function buildEnglishDescription(en, timeline) {
   return [
     '🐾 Follow Us for the earliest release → [ / https://www.youtube.com/@PremiumJazzLounge ]',
+    PNL_PROMO_LINE,
     en.title || '',
     '',
     '',
@@ -3278,6 +3282,7 @@ function buildLocalizedDescription(langData, timeline) {
   return [
     langData.hashtags_top || '',
     langData.tagline || '',
+    PNL_PROMO_LINE,
     '',
     `[[${langData.title || ''}]]`,
     '',

@@ -67,3 +67,5 @@ pnpm-debug.log*
 *.tar.gz
 *.bak
 data/auto-schedule/
+tools/pnl-promo/backups/
+tools/pnl-promo/todo.json
