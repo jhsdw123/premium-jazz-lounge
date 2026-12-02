@@ -1,7 +1,7 @@
 {
  "Ugz6I8_KLZO-maEWOYF4AaABAg": {
-  "state": "idle",
-  "msg": "시험 통과(아무것도 안 올림)",
+  "state": "queued",
+  "msg": "차례 기다리는 중…",
   "dry": {
    "ok": true,
    "log": [
@@ -18,5 +18,48 @@
     "reply": 1
    }
   }
+ },
+ "Ugx5BoF0LNkoo7fo06d4AaABAg": {
+  "state": "done",
+  "msg": "답장·좋아요·하트 완료",
+  "text": "Cruisey is exactly the vibe we were going for! 😎 Sending big jazzy love all the way to New Zealand ❤️",
+  "at": "2026-12-02T16:32:08.406Z",
+  "result": {
+   "ok": true,
+   "log": [
+    "댓글 찾음",
+    "답장 올림",
+    "좋아요 됨",
+    "Lim Cheom Ji 임첨지 로 되돌림"
+   ],
+   "posted": true,
+   "hearted": true,
+   "liked": true,
+   "shot": "/Users/dexter/Desktop/Premium-jazz-lounge/premium-jazz-lounge/tools/comment-reply/shots/Ugx5BoF0LNkoo7fo06d4AaABAg.png"
+  }
+ },
+ "Ugz7Czyqhuu2I3tq-ih4AaABAg": {
+  "state": "done",
+  "msg": "답장·좋아요·하트 완료",
+  "text": "Vielen Dank! 🎺 Genau so soll es sein – einfach mitswingen und gute Laune tanken. Schön, dass du dabei bist! ✨",
+  "at": "2026-12-02T16:33:18.603Z",
+  "result": {
+   "ok": true,
+   "log": [
+    "좋아요 됨",
+    "Lim Cheom Ji 임첨지 로 되돌림"
+   ],
+   "posted": true,
+   "hearted": true,
+   "liked": true
+  }
+ },
+ "UgxQMaDl8dXaz3dqYG54AaABAg": {
+  "state": "queued",
+  "msg": "차례 기다리는 중…"
+ },
+ "Ugw74IcSFhrP0G4_Ev54AaABAg": {
+  "state": "queued",
+  "msg": "차례 기다리는 중…"
  }
 }

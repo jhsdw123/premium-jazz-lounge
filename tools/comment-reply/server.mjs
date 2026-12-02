@@ -20,79 +20,118 @@ fs.mkdirSync(SHOT_DIR, { recursive: true });
 const jobs = fs.existsSync(DONE_FILE) ? JSON.parse(fs.readFileSync(DONE_FILE, 'utf8')) : {};
 const saveJobs = () => fs.writeFileSync(DONE_FILE, JSON.stringify(jobs, null, 1));
 const queue = [];
+const COMMENTS = () => JSON.parse(fs.readFileSync(join(HERE, 'comments.json'), 'utf8')).comments;
 let busy = false;
 
 function browserScript(p) {
+  // 순서: ① 스튜디오에서 ❤️하트 + 답장 (스튜디오 좋아요 버튼은 유튜브가 꺼 둠)
+  //       ② 영상 페이지에서 잠깐 PJL 채널로 바꿔 👍좋아요 → ③ 원래 계정으로 되돌리기
+  // P.skipStudio = 지난번에 답장·하트는 됐고 좋아요만 남았을 때.
   return `
 const P = ${JSON.stringify(p)};
-const out = { ok: false, log: [] };
+const out = { ok: false, log: [], posted: !!P.skipStudio, hearted: !!P.skipStudio, liked: false };
 const task = await taskSpace("PJL 댓글 답장 " + P.stamp);
 const page = task.page("p1");
-try {
-  const next = encodeURIComponent("https://studio.youtube.com/channel/${CHANNEL}/comments/inbox");
-  const cont = encodeURIComponent("https://www.youtube.com/signin?action_handle_signin=true&next=" + next);
-  await page.goto("https://accounts.google.com/ServiceLogin?service=youtube&passive=true&authuser=1&continue=" + cont, { timeout: 60000 });
-  await page.waitForFunction(() => document.querySelectorAll("ytcp-comment-thread").length > 0, undefined, { timeout: 45000 });
-  let found = false;
-  for (let i = 0; i < 40 && !found; i++) {
-    found = await page.evaluate((cid) => {
+const settle = async () => {
+  await page.waitForFunction(() => document.querySelectorAll("ytcp-comment-thread").length > 0 && location.search.includes("filter="), undefined, { timeout: 45000 });
+  await page.waitForTimeout(3000);
+};
+const findThread = async () => {
+  for (let i = 0; i < 40; i++) {
+    const found = await page.evaluate((cid) => {
       const ts = [...document.querySelectorAll("ytcp-comment-thread")];
       const t = ts.find((t) => JSON.stringify(t.data?.comment || {}).includes(cid));
       if (t) { t.setAttribute("data-cid", cid); t.scrollIntoView({ block: "center" }); return true; }
       ts[ts.length - 1]?.scrollIntoView();
       return false;
     }, P.id);
-    if (!found) await page.waitForTimeout(1500);
+    if (found) return true;
+    await page.waitForTimeout(1500);
   }
-  if (!found) throw new Error("댓글함 '응답 없음' 목록에서 이 댓글을 못 찾았어요 (이미 답장했거나 삭제된 댓글일 수 있어요)");
-  out.log.push("댓글 찾음");
-  const TH = 'ytcp-comment-thread[data-cid="' + P.id + '"]';
-  const C = TH + " > ytcp-comment#comment";
-  const state = () => page.evaluate((C) => {
-    const c = document.querySelector(C);
-    const like = c.querySelector("ytcp-comment-toggle-button#like-button");
-    const heart = c.querySelector("ytcp-comment-creator-heart");
-    const hearted = heart?.querySelector("#hearted");
-    return { liked: !!like?.data?.isToggled, hearted: !!heart?.data?.isHearted || !!(hearted && hearted.offsetParent && getComputedStyle(hearted).display !== "none") };
-  }, C);
-  const before = await state();
-  out.before = before;
-  if (P.dryRun) {
-    out.selectors = await page.evaluate((C) => ({
-      like: document.querySelectorAll(C + " #like-button ytcp-icon-button").length,
-      heart: document.querySelectorAll(C + " #creator-heart-button").length,
-      reply: document.querySelectorAll(C + " ytcp-comment-button#reply-button button").length,
-    }), C);
-  } else {
-    if (!before.liked) { await page.click("loc=css:" + C + " #like-button ytcp-icon-button", { label: "좋아요 누르기" }); await page.waitForTimeout(1200); }
-    if (!before.hearted) { await page.click("loc=css:" + C + " #creator-heart-button", { label: "하트 누르기" }); await page.waitForTimeout(1500); }
-  }
-  await page.click("loc=css:" + C + " ytcp-comment-button#reply-button button", { label: "답장 칸 열기" });
-  const BOX = TH + " ytcp-commentbox#reply-dialog-id";
-  await page.waitForSelector("loc=css:" + BOX + " textarea#textarea", { timeout: 10000 });
-  await page.fill("loc=css:" + BOX + " textarea#textarea", P.text);
-  await page.waitForTimeout(600);
-  const typed = await page.evaluate((B) => document.querySelector(B + " textarea#textarea")?.value, BOX);
-  if (typed !== P.text) throw new Error("답장 칸에 글이 제대로 안 들어갔어요");
-  out.log.push("답장 입력함");
-  if (P.dryRun) {
-    await page.click("loc=css:" + BOX + " ytcp-comment-button#cancel-button button", { label: "취소 (시험)" });
-    out.ok = true;
-  } else {
+  return false;
+};
+const switcher = async () => {
+  await page.goto("https://www.youtube.com/channel_switcher?authuser=1", { timeout: 60000 });
+  await page.waitForFunction(() => document.querySelectorAll("ytd-account-item-renderer").length > 1, undefined, { timeout: 30000 });
+  return page.evaluate(() => [...document.querySelectorAll("ytd-account-item-renderer")].map((o) => ({ name: o.innerText.split("\\n")[0].trim(), sel: !!o.data?.isSelected })));
+};
+const switchTo = async (name) => {
+  await page.evaluate((name) => { const o = [...document.querySelectorAll("ytd-account-item-renderer")].find((o) => o.innerText.split("\\n")[0].trim() === name); o.setAttribute("data-pick", "1"); o.scrollIntoView({ block: "center" }); }, name);
+  await page.click("loc=css:ytd-account-item-renderer[data-pick] tp-yt-paper-icon-item", { label: name + " 로 전환" });
+  await page.waitForTimeout(6000);
+};
+let original = null;
+try {
+  if (!P.skipStudio) {
+    const next = encodeURIComponent("https://studio.youtube.com/channel/${CHANNEL}/comments/inbox");
+    const cont = encodeURIComponent("https://www.youtube.com/signin?action_handle_signin=true&next=" + next);
+    await page.goto("https://accounts.google.com/ServiceLogin?service=youtube&passive=true&authuser=1&continue=" + cont, { timeout: 60000 });
+    await settle();
+    if (!(await findThread())) throw new Error("댓글함 '응답 없음' 목록에서 이 댓글을 못 찾았어요 (이미 답장했거나 삭제된 댓글일 수 있어요)");
+    out.log.push("댓글 찾음");
+    const TH = 'ytcp-comment-thread[data-cid="' + P.id + '"]';
+    const C = TH + " > ytcp-comment#comment";
+    const isHearted = () => page.evaluate((C) => !!document.querySelector(C + " ytcp-comment-creator-heart")?.data?.isHearted, C);
+    if (!(await isHearted())) { await page.click("loc=css:" + C + " #creator-heart-button", { label: "하트 누르기" }); await page.waitForTimeout(2000); }
+    out.hearted = await isHearted();
+    await page.click("loc=css:" + C + " ytcp-comment-button#reply-button button", { label: "답장 칸 열기" });
+    const BOX = TH + " ytcp-commentbox#reply-dialog-id";
+    await page.waitForSelector("loc=css:" + BOX + " textarea#textarea", { timeout: 10000 });
+    await page.fill("loc=css:" + BOX + " textarea#textarea", P.text);
+    await page.waitForTimeout(600);
+    const typed = await page.evaluate((B) => document.querySelector(B + " textarea#textarea")?.value, BOX);
+    if (typed !== P.text) throw new Error("답장 칸에 글이 제대로 안 들어갔어요");
+    if (P.dryRun) {
+      await page.click("loc=css:" + BOX + " ytcp-comment-button#cancel-button button", { label: "취소 (시험)" });
+      out.ok = true;
+      throw "DRY_DONE";
+    }
     await page.click("loc=css:" + BOX + " ytcp-comment-button#submit-button button", { label: "답글 올리기" });
     await page.waitForFunction((B) => !document.querySelector(B), BOX, { timeout: 20000 });
     await page.waitForTimeout(2500);
-    const after = await state();
-    const posted = await page.evaluate(([TH, txt]) => (document.querySelector(TH)?.innerText || "").includes(txt.slice(0, 25)), [TH, P.text]);
-    out.after = after; out.posted = posted;
+    // 이모지는 스튜디오에서 그림으로 바뀌므로, 이모지 없는 가장 긴 조각으로 확인
+    const chunk = P.text.split(/\\p{Extended_Pictographic}|\\uFE0F/u).map((x) => x.trim()).sort((a, b) => b.length - a.length)[0].slice(0, 30);
+    out.posted = await page.evaluate(([TH, txt]) => (document.querySelector(TH)?.innerText || "").replace(/\\s+/g, " ").includes(txt.replace(/\\s+/g, " ")), [TH, chunk]);
     out.shot = await page.screenshot({ path: P.shot });
-    out.ok = posted && after.liked && after.hearted;
-    if (!out.ok) out.error = "확인 필요: " + (posted ? "" : "답장이 화면에 안 보임 ") + (after.liked ? "" : "좋아요 안 됨 ") + (after.hearted ? "" : "하트 안 됨");
+    out.log.push("답장 올림");
+    if (!out.posted) throw new Error("답장이 화면에 안 보여요");
   }
+  // 👍 좋아요: 영상 페이지에서 PJL 채널로
+  const ids = await switcher();
+  original = ids.find((x) => x.sel)?.name || null;
+  if (original !== "Premium Jazz Lounge") await switchTo("Premium Jazz Lounge");
+  await page.goto("https://www.youtube.com/watch?v=" + P.videoId + "&lc=" + P.id, { timeout: 60000 });
+  await page.waitForTimeout(3000);
+  for (let i = 0; i < 15; i++) {
+    const ok = await page.evaluate(() => document.querySelectorAll("ytd-comment-thread-renderer").length > 0);
+    if (ok) break;
+    await page.mouse.move(700, 400); await page.mouse.wheel(0, 900); await page.waitForTimeout(900);
+  }
+  const me = await page.evaluate(() => ({ me: document.querySelector("#avatar-btn img")?.src?.split("=")[0], owner: document.querySelector("ytd-video-owner-renderer #avatar img")?.src?.split("=")[0] }));
+  if (!me.me || me.me !== me.owner) throw new Error("영상 페이지에서 PJL 채널로 바뀌지 않았어요 (좋아요 안 누름)");
+  const mark = await page.evaluate((txt) => {
+    txt = txt.split(/\\p{Extended_Pictographic}|\\uFE0F/u).map((x) => x.trim()).sort((a, b) => b.length - a.length)[0].slice(0, 20);
+    const th = document.querySelector("ytd-comment-thread-renderer");
+    if (!th || !th.innerText.includes(txt)) return false;
+    th.setAttribute("data-cid", "1"); th.scrollIntoView({ block: "center" }); return true;
+  }, P.commentText.slice(0, 20));
+  if (!mark) throw new Error("영상 페이지에서 그 댓글을 못 찾았어요 (좋아요 안 누름)");
+  const pressed = () => page.evaluate(() => document.querySelector("ytd-comment-thread-renderer[data-cid] #comment-container > ytd-comment-view-model#comment #like-button button")?.getAttribute("aria-pressed"));
+  if ((await pressed()) !== "true") {
+    await page.click("loc=css:ytd-comment-thread-renderer[data-cid] #comment-container > ytd-comment-view-model#comment #like-button button", { label: "좋아요 누르기" });
+    await page.waitForTimeout(2000);
+  }
+  out.liked = (await pressed()) === "true";
+  if (!out.hearted) out.hearted = await page.evaluate(() => !!document.querySelector("ytd-comment-thread-renderer[data-cid] #comment-container ytd-creator-heart-renderer")?.data?.isHearted);
+  out.log.push("좋아요 " + (out.liked ? "됨" : "안 됨"));
+  out.ok = out.posted && out.hearted && out.liked;
+  if (!out.ok) out.error = "확인 필요: " + (out.posted ? "" : "답장 안 보임 ") + (out.hearted ? "" : "하트 안 됨 ") + (out.liked ? "" : "좋아요 안 됨");
 } catch (e) {
-  out.error = String(e && e.message || e).slice(0, 400);
-  try { out.shot = await page.screenshot({ path: P.shot }); } catch {}
+  if (e !== "DRY_DONE") { out.error = String(e && e.message || e).slice(0, 400); try { out.shot = out.shot || await page.screenshot({ path: P.shot }); } catch {} }
 }
+try {
+  if (original && original !== "Premium Jazz Lounge") { await switcher(); await switchTo(original); out.log.push(original + " 로 되돌림"); }
+} catch (e) { out.log.push("계정 되돌리기 실패: " + String(e.message || e).slice(0, 100)); }
 await task.finish({ keep: [] });
 console.log("RESULT " + JSON.stringify(out));
 `;
@@ -120,10 +159,12 @@ async function pump() {
   jobs[job.id] = { ...jobs[job.id], state: 'running', msg: '브라우저에서 작업 중…' };
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const shot = join(SHOT_DIR, `${job.id}${job.dryRun ? '-dry' : ''}.png`);
-  const r = await runBrowser({ id: job.id, text: job.text, dryRun: !!job.dryRun, stamp, shot });
+  const c = COMMENTS().find((x) => x.id === job.id) || {};
+  const skipStudio = !job.dryRun && !!jobs[job.id]?.result?.posted;
+  const r = await runBrowser({ id: job.id, text: job.text, dryRun: !!job.dryRun, stamp, shot, videoId: c.videoId, commentText: c.text || '', skipStudio });
   console.log(new Date().toISOString(), job.id, job.dryRun ? 'DRY' : 'POST', JSON.stringify(r));
   if (job.dryRun) jobs[job.id] = { ...jobs[job.id], state: r.ok ? 'idle' : 'error', msg: r.ok ? '시험 통과(아무것도 안 올림)' : r.error, dry: r };
-  else jobs[job.id] = { state: r.ok ? 'done' : 'error', msg: r.ok ? '답장·좋아요·하트 완료' : r.error, text: job.text, at: new Date().toISOString(), result: r };
+  else jobs[job.id] = { state: r.ok ? 'done' : 'error', msg: r.ok ? '답장·좋아요·하트 완료' : r.error + (r.posted ? ' — 답장은 올라갔어요. 다시 누르면 남은 것만 해요' : ''), text: job.text, at: new Date().toISOString(), result: r };
   saveJobs();
   busy = false;
   pump();
