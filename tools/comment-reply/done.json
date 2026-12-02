@@ -1,0 +1,22 @@
+{
+ "Ugz6I8_KLZO-maEWOYF4AaABAg": {
+  "state": "idle",
+  "msg": "시험 통과(아무것도 안 올림)",
+  "dry": {
+   "ok": true,
+   "log": [
+    "댓글 찾음",
+    "답장 입력함"
+   ],
+   "before": {
+    "liked": false,
+    "hearted": false
+   },
+   "selectors": {
+    "like": 1,
+    "heart": 1,
+    "reply": 1
+   }
+  }
+ }
+}

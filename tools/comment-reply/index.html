@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PJL 댓글 답장</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#14110e;--card:#1d1915;--card2:#25201a;--fg:#f3ebdf;--muted:#a8998a;--line:#3a3128;--gold:#d9ae55;--gold2:#f0cf86;--green:#6fc193;--red:#ef6a5f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans KR",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 80px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:22px}
+h1{font-family:"Playfair Display",serif;font-size:clamp(28px,4.5vw,40px);margin:0;color:var(--gold2);letter-spacing:.3px}
+.sub{color:var(--muted);margin:4px 0 0;font-size:14px}
+.all{background:var(--gold);color:#1b140c;border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:15px;cursor:pointer}
+.all:disabled{opacity:.45;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.card.done{border-color:var(--green)}
+.top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.who{font-weight:700;color:var(--gold2)}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 9px;color:var(--muted)}
+.vid{font-size:13px;color:var(--muted);margin-top:2px}
+.vid a{color:var(--muted)}
+.orig{margin:12px 0 4px;padding:12px 14px;background:var(--card2);border-left:3px solid var(--gold);border-radius:6px;font-size:16px}
+.origko{color:var(--muted);font-size:14px;margin:0 0 14px 2px}
+.opts{display:grid;gap:8px}
+label.opt{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card2)}
+label.opt:has(input:checked){border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+label.opt input{margin-top:6px;accent-color:var(--gold)}
+.rt{font-size:15px}
+.rk{grid-column:2;color:var(--muted);font-size:13px}
+textarea{width:100%;margin-top:12px;min-height:66px;background:#100d0b;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.save{background:transparent;color:var(--gold2);border:1px solid var(--gold);border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;font-size:14px}
+.save:disabled{opacity:.4;cursor:default}
+.st{font-size:14px;color:var(--muted)}
+.st.ok{color:var(--green)} .st.err{color:var(--red)} .st.run{color:var(--gold2)}
+.hint{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>PJL 댓글 답장</h1>
+    <p class="sub" id="sub">불러오는 중…</p>
+  </div>
+  <button class="all" id="all">고른 답장 모두 저장</button>
+</header>
+<p class="hint">답장을 하나 고르면 아래 칸에 들어가요. 칸에서 직접 고쳐도 돼요. [저장]을 누르면 유튜브 스튜디오에서 그 댓글에 👍좋아요, ❤️하트를 누르고 답장을 올려요. 한 개에 30초쯤 걸려요.</p>
+<div id="list"></div>
+</div>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let data, status = { jobs: {} };
+async function load() {
+  data = await (await fetch('/api/comments')).json();
+  document.getElementById('sub').textContent = `답장 안 한 댓글 ${data.comments.length}개 · ${data.crawledAt} 기준`;
+  document.getElementById('list').innerHTML = data.comments.map((c, i) => `
+  <div class="card" id="c-${esc(c.id)}">
+    <div class="top"><span class="who">${esc(c.author)}</span><span class="chip">${esc(c.lang)}</span><span class="chip">${esc(c.time)}</span></div>
+    <div class="vid">🎬 <a href="https://www.youtube.com/watch?v=${esc(c.videoId)}&lc=${esc(c.id)}" target="_blank" rel="noopener">${esc(c.videoTitle)}</a></div>
+    <div class="orig">${esc(c.text)}</div>
+    <p class="origko">뜻: ${esc(c.textKo)}</p>
+    <div class="opts">${c.replies.map((r, j) => `
+      <label class="opt"><input type="radio" name="r-${i}" value="${j}" ${j === 0 ? 'checked' : ''}>
+        <span class="rt">${esc(r.text)}</span><span class="rk">뜻: ${esc(r.ko)}</span></label>`).join('')}
+    </div>
+    <textarea id="t-${i}">${esc(c.replies[0].text)}</textarea>
+    <div class="row"><button class="save" data-i="${i}">저장 (답장 + 👍 + ❤️)</button><span class="st" id="s-${i}"></span></div>
+  </div>`).join('');
+  data.comments.forEach((c, i) => {
+    document.querySelectorAll(`input[name="r-${i}"]`).forEach((inp) => inp.addEventListener('change', () => {
+      document.getElementById('t-' + i).value = c.replies[inp.value].text;
+    }));
+  });
+  document.querySelectorAll('.save').forEach((b) => b.addEventListener('click', () => save(+b.dataset.i)));
+  poll();
+}
+async function save(i) {
+  const c = data.comments[i];
+  const text = document.getElementById('t-' + i).value.trim();
+  if (!text) return;
+  const r = await fetch('/api/reply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id, text }) });
+  const j = await r.json();
+  if (!r.ok) setSt(i, 'err', j.error);
+  poll();
+}
+document.getElementById('all').addEventListener('click', async () => {
+  for (let i = 0; i < data.comments.length; i++) {
+    const s = status.jobs[data.comments[i].id]?.state;
+    if (s !== 'done' && s !== 'queued' && s !== 'running') await save(i);
+  }
+});
+function setSt(i, cls, msg) { const el = document.getElementById('s-' + i); el.className = 'st ' + cls; el.textContent = msg; }
+let timer;
+async function poll() {
+  clearTimeout(timer);
+  status = await (await fetch('/api/status')).json();
+  let active = false, left = 0;
+  data.comments.forEach((c, i) => {
+    const j = status.jobs[c.id];
+    const card = document.getElementById('c-' + c.id), btn = card.querySelector('.save'), ta = document.getElementById('t-' + i);
+    if (!j || j.state === 'idle') { setSt(i, '', j?.msg || ''); btn.disabled = false; left++; return; }
+    if (j.state === 'done') { setSt(i, 'ok', '✓ 답장·좋아요·하트 완료 — "' + j.text.slice(0, 40) + '…"'); btn.disabled = true; ta.disabled = true; card.classList.add('done'); card.querySelectorAll('input').forEach((x) => (x.disabled = true)); return; }
+    if (j.state === 'error') { setSt(i, 'err', '⚠ ' + j.msg + ' (다시 누르면 재시도)'); btn.disabled = false; left++; return; }
+    active = true; btn.disabled = true; left++;
+    setSt(i, 'run', j.state === 'queued' ? '⏳ 차례 기다리는 중…' : '🎷 브라우저에서 올리는 중…');
+  });
+  document.getElementById('all').disabled = !left || active;
+  timer = setTimeout(poll, active ? 2000 : 8000);
+}
+load();
+</script>
+</body>
+</html>
