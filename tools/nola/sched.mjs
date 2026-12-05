@@ -1,0 +1,13 @@
+import fs from 'node:fs'; import { join } from 'node:path'; import dotenv from 'dotenv'; import { google } from 'googleapis';
+const ROOT = process.cwd(); dotenv.config({ path: join(ROOT, '.env.local') });
+const auth = new google.auth.OAuth2(process.env.YOUTUBE_CLIENT_ID, process.env.YOUTUBE_CLIENT_SECRET);
+const tokPath = process.env.YOUTUBE_TOKEN_PATH?.startsWith('/') ? process.env.YOUTUBE_TOKEN_PATH : join(ROOT, process.env.YOUTUBE_TOKEN_PATH || 'secrets/youtube-token.json');
+auth.setCredentials(JSON.parse(fs.readFileSync(tokPath, 'utf8')));
+auth.on('tokens', (t) => { const old = JSON.parse(fs.readFileSync(tokPath, 'utf8')); fs.writeFileSync(tokPath, JSON.stringify({ ...old, ...t }, null, 2)); });
+const yt = google.youtube({ version: 'v3', auth });
+const ch = await yt.channels.list({ part: ['contentDetails','snippet'], mine: true });
+const up = ch.data.items[0].contentDetails.relatedPlaylists.uploads; console.log('채널', ch.data.items[0].snippet.title);
+const pl = await yt.playlistItems.list({ part: ['contentDetails'], playlistId: up, maxResults: 15 });
+const ids = pl.data.items.map(i => i.contentDetails.videoId);
+const v = await yt.videos.list({ part: ['snippet','status'], id: ids });
+for (const x of v.data.items) console.log(x.id, x.status.privacyStatus, x.status.publishAt || x.snippet.publishedAt, x.snippet.title.slice(0, 70));
