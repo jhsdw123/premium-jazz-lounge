@@ -1,0 +1,15 @@
+const fs = await import("node:fs/promises");
+const task = await taskSpace("PJL 프리미엄 수익 비교");
+const page = task.page("p1");
+await page.cdp("Network.enable", {});
+const next = encodeURIComponent("https://studio.youtube.com/channel/UC1n1yN5DbDVe5UCyNI4Uflg/analytics/tab-earn_revenue/period-default");
+const cont = encodeURIComponent("https://www.youtube.com/signin?action_handle_signin=true&next=" + next);
+await page.goto("https://accounts.google.com/ServiceLogin?service=youtube&passive=true&authuser=1&continue=" + cont, {timeout:60000});
+await page.waitForTimeout(12000);
+console.log("space", task.spaceId, "url", await page.url(), "title", await page.title());
+const ev = await page.events();
+const reqs = ev.filter(e => e.method === "Network.requestWillBeSent" && /yta_web|youtubei\/v1\/(creator|ars)/.test(e.params?.request?.url||""));
+console.log("events", ev.length, "yta reqs", reqs.length);
+await fs.writeFile("/private/tmp/claude-501/-Users-dexter/4a8a8237-fee0-4c31-b800-db5bb0ce234d/scratchpad/yt-reqs.json", JSON.stringify(reqs.map(r=>({id:r.params.requestId,url:r.params.request.url,headers:r.params.request.headers,post:r.params.request.postData})),null,1));
+console.log(reqs.map(r=>r.params.request.url.replace(/\?.*/,"")).join("\n"));
+await page.screenshot({path:"/private/tmp/claude-501/-Users-dexter/4a8a8237-fee0-4c31-b800-db5bb0ce234d/scratchpad/yt1.png"});
