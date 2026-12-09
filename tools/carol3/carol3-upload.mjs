@@ -159,7 +159,7 @@ else if (cmd === 'upload') {
   console.log(`업로드 시작 ${(fs.statSync(FILE).size / 1e9).toFixed(1)}GB`);
   const r = spawnSync('ego-browser', ['nodejs'], { input: uploadScript(FILE, META.title, desc), encoding: 'utf8', timeout: 7 * 3600e3, maxBuffer: 50 * 1024 * 1024 });
   const out = (r.stdout || '') + (r.stderr || '');
-  console.log(out.split('\n').filter((l) => /^(VIDEO|PRIVATE|SAVED_PRIVATE|STATUS|FINISHED|ERROR)/.test(l)).join('\n'));
+  console.log(out.split('\n').filter((l) => /^(VIDEO|MONETIZE|RATINGS|PRIVATE|SAVED_PRIVATE|STATUS|FINISHED|ERROR)/.test(l)).join('\n'));
   const vid = (out.match(/VIDEO ([\w-]{11})/) || [])[1];
   if (!vid) die('영상 번호를 못 받음 — 스튜디오 확인');
   fs.writeFileSync(STATE, JSON.stringify({ videoId: vid, uploadedAt: new Date().toISOString() }, null, 1));
