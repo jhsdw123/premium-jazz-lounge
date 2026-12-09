@@ -2,14 +2,14 @@
 #
 # 렌더(Studio)는 브라우저 안에서 실시간으로 녹화한다 → 서버 + "안 졸게 켠 브라우저" 가 조건.
 #   - 서버: localhost:4001 (이미 켜져 있으면 건드리지 않는다 — 재시작하면 진행 중 작업이 끊긴다)
-#   - 브라우저: Comet 기본 프로필 (업로더 기본 재생목록 설정이 이 프로필 localStorage 에 있다)
-#     + 백그라운드 절전 끄는 옵션 3개. 이 옵션은 Comet 이 "꺼져 있다가 새로 켜질 때만" 먹는다.
+#   - 브라우저: ego lite 기본 프로필 (업로더 기본 재생목록 설정이 이 프로필 localStorage 에 있다)
+#     + 백그라운드 절전 끄는 옵션 3개. 이 옵션은 ego lite 이 "꺼져 있다가 새로 켜질 때만" 먹는다.
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $Host.UI.RawUI.WindowTitle = "Premium Jazz Lounge 시작"
 $ROOT  = $PSScriptRoot
 $PORT  = 4001
 $URL   = "http://localhost:$PORT"
-$COMET = "$env:LOCALAPPDATA\Perplexity\Comet\Application\comet.exe"
+$COMET = "$env:LOCALAPPDATA\Citro Labs\ego lite\Application\ego.exe"
 $RENDER_FLAGS = @(
   '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding',
@@ -54,17 +54,17 @@ if ($ready) {
 
 Write-Host "[3/3] 브라우저"
 if (Test-Path $COMET) {
-  $cometRunning = [bool](Get-Process comet -ErrorAction SilentlyContinue)
+  $cometRunning = [bool](Get-Process ego -ErrorAction SilentlyContinue)
   Start-Process $COMET -ArgumentList ($RENDER_FLAGS + $URL)
   if ($cometRunning) {
-    Write-Host "   - Comet 이 이미 켜져 있어 새 탭으로만 열었습니다." -ForegroundColor Yellow
-    Write-Host "     (백그라운드 절전 끄기 옵션은 Comet 을 완전히 끈 뒤 이 파일로 켤 때만 적용됩니다." -ForegroundColor Yellow
-    Write-Host "      긴 렌더 전에는 Comet 을 한 번 껐다 켜는 쪽이 안전 - GPU 프로세스도 새로 뜹니다)" -ForegroundColor Yellow
+    Write-Host "   - ego lite 이 이미 켜져 있어 새 탭으로만 열었습니다." -ForegroundColor Yellow
+    Write-Host "     (백그라운드 절전 끄기 옵션은 ego lite 을 완전히 끈 뒤 이 파일로 켤 때만 적용됩니다." -ForegroundColor Yellow
+    Write-Host "      긴 렌더 전에는 ego lite 을 한 번 껐다 켜는 쪽이 안전 - GPU 프로세스도 새로 뜹니다)" -ForegroundColor Yellow
   } else {
-    Write-Host "   - Comet 을 렌더용 옵션(백그라운드 절전 끔)으로 켰습니다"
+    Write-Host "   - ego lite 을 렌더용 옵션(백그라운드 절전 끔)으로 켰습니다"
   }
 } else {
-  Write-Host "   ! Comet 을 못 찾아 기본 브라우저로 엽니다 (렌더용 옵션 없음)" -ForegroundColor Yellow
+  Write-Host "   ! ego lite 을 못 찾아 기본 브라우저로 엽니다 (렌더용 옵션 없음)" -ForegroundColor Yellow
   Start-Process $URL
 }
 
