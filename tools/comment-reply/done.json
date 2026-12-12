@@ -1,22 +1,21 @@
 {
  "Ugz6I8_KLZO-maEWOYF4AaABAg": {
-  "state": "queued",
-  "msg": "차례 기다리는 중…",
-  "dry": {
+  "state": "done",
+  "msg": "답장·좋아요·하트 완료",
+  "text": "Thank you so much, Elena! 🌷 Your applause made our day — enjoy the swing! 🎷✨",
+  "at": "2026-12-02T16:34:31.071Z",
+  "result": {
    "ok": true,
    "log": [
     "댓글 찾음",
-    "답장 입력함"
+    "답장 올림",
+    "좋아요 됨",
+    "Lim Cheom Ji 임첨지 로 되돌림"
    ],
-   "before": {
-    "liked": false,
-    "hearted": false
-   },
-   "selectors": {
-    "like": 1,
-    "heart": 1,
-    "reply": 1
-   }
+   "posted": true,
+   "hearted": true,
+   "liked": true,
+   "shot": "/Users/dexter/Desktop/Premium-jazz-lounge/premium-jazz-lounge/tools/comment-reply/shots/Ugz6I8_KLZO-maEWOYF4AaABAg.png"
   }
  },
  "Ugx5BoF0LNkoo7fo06d4AaABAg": {
@@ -55,11 +54,41 @@
   }
  },
  "UgxQMaDl8dXaz3dqYG54AaABAg": {
-  "state": "queued",
-  "msg": "차례 기다리는 중…"
+  "state": "done",
+  "msg": "답장·좋아요·하트 완료",
+  "text": "Big thanks from the whole team! 🙌 Comments like yours keep us swinging. Enjoy every note! ✨",
+  "at": "2026-12-02T16:33:54.794Z",
+  "result": {
+   "ok": true,
+   "log": [
+    "댓글 찾음",
+    "답장 올림",
+    "좋아요 됨",
+    "Lim Cheom Ji 임첨지 로 되돌림"
+   ],
+   "posted": true,
+   "hearted": true,
+   "liked": true,
+   "shot": "/Users/dexter/Desktop/Premium-jazz-lounge/premium-jazz-lounge/tools/comment-reply/shots/UgxQMaDl8dXaz3dqYG54AaABAg.png"
+  }
  },
  "Ugw74IcSFhrP0G4_Ev54AaABAg": {
-  "state": "queued",
-  "msg": "차례 기다리는 중…"
+  "state": "done",
+  "msg": "답장·좋아요·하트 완료",
+  "text": "Wie schön, dich wieder hier zu sehen! 😊 Danke, dass du uns so treu begleitest – viel Freude mit dem Swing der 30er! 🎷",
+  "at": "2026-12-02T16:35:07.889Z",
+  "result": {
+   "ok": true,
+   "log": [
+    "댓글 찾음",
+    "답장 올림",
+    "좋아요 됨",
+    "Lim Cheom Ji 임첨지 로 되돌림"
+   ],
+   "posted": true,
+   "hearted": true,
+   "liked": true,
+   "shot": "/Users/dexter/Desktop/Premium-jazz-lounge/premium-jazz-lounge/tools/comment-reply/shots/Ugw74IcSFhrP0G4_Ev54AaABAg.png"
+  }
  }
 }
