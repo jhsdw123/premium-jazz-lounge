@@ -220,5 +220,15 @@
    "ok": true,
    "posted": true
   }
+ },
+ "UgzH-QwCiwDr4TuwU4B4AaABAg": {
+  "state": "done",
+  "msg": "답장 완료(하트·좋아요는 요청 없어 안 누름)",
+  "text": "Jó kérdés! 😊 A zene AI-val készül, de minden alkalommal mi, a Premium Jazz Lounge csapata döntjük el a zenei stílust, addig szerkesztjük a számokat, amíg el nem érjük a kívánt hangzást, majd az adott válogatáshoz legjobban illő videókkal összeállítva töltjük fel őket 🎷✨",
+  "at": "2026-12-26T12:20:04.923Z",
+  "result": {
+   "ok": true,
+   "posted": true
+  }
  }
 }
