@@ -1,6 +1,6 @@
 # Premium Jazz Lounge — Claude 작업 지침
 
-> 24/7 jazz YouTube 채널 자동화. Suno 곡 → Supabase → Remotion 렌더 → 16개 언어 번역 → YouTube 예약 업로드.
+> 24/7 jazz YouTube 채널 자동화. Suno 곡 → Supabase → 패널 Studio 탭 녹화(브라우저) → 16개 언어 번역 → YouTube 예약 업로드.
 
 새 세션이라면 이 문서를 먼저 다 읽고, 그 다음 `PROGRESS_NOTE.md` (지금까지 무엇을 만들었나) 와 `HANDOFF_NOTE.md` (다음 작업 시작점) 를 읽어라.
 
@@ -10,9 +10,9 @@
 
 ```
 premium-jazz-lounge/
-├── server/control-panel/        ⚙️ Express 컨트롤 패널 (Pool / Builder / Uploader 3 tabs)
+├── server/control-panel/        ⚙️ Express 컨트롤 패널 (Pool / Builder / Template Editor / Studio / Thumbnail / Uploader 6 tabs)
 │   ├── server.mjs               · 4001 포트, REST API, multer 업로드
-│   └── public/                  · index.html (다크+gold), app.js (vanilla JS)
+│   └── public/                  · index.html (다크+gold), app.js (vanilla JS) + studio.js·template-editor.js·render-queue.js·uploader.js 등 렌더러들
 ├── lib/                         📚 공유 모듈
 │   ├── supabase.mjs             · Supabase 클라이언트 (절대경로 .env.local 로드)
 │   ├── paths.mjs                · __dirname 헬퍼
@@ -21,17 +21,22 @@ premium-jazz-lounge/
 │   ├── track-meta.mjs           · ffprobe + silencedetect 분석
 │   ├── llm.mjs                  · Gemini 2.5-flash 호출 + JSON 파싱
 │   ├── title-utils.mjs          · 제목 normalize + 2-word 충돌 검증
-│   └── instruments.mjs          · 프롬프트 텍스트 → 정규화된 악기 추출
+│   ├── instruments.mjs          · 프롬프트 텍스트 → 정규화된 악기 추출
+│   ├── s3.mjs                   · R2(S3 호환) 클라이언트
+│   ├── template-bg.mjs          · 템플릿 배경 처리
+│   ├── loop-videos.mjs          · 배경 루프 영상 재생용 사본 굽기 (규칙 10)
+│   └── render-queue.mjs         · 예약 렌더 저장·3시간 연장 (규칙 11)
 ├── tools/                       🛠 마이그레이션 + 테스트 스크립트
 │   ├── supabase_schema.sql      · Phase 1 초기 스키마 (9개 테이블 + RLS)
 │   ├── migrations/
-│   │   └── 0001_random_rpc_and_instruments.sql  · 적용 완료
-│   └── test-phase3*.mjs         · Phase 별 통합 테스트
-├── video/                       🎬 Remotion 컴포지션 (Phase 4 부터 채움)
+│   │   └── 0001 ~ 0007_*.sql    · 0001_random_rpc_and_instruments.sql 적용 완료, 이후 templates·series·favorites·track_usage·track_source·track_genre
+│   ├── test-*.mjs               · 통합 테스트 (phase3c1·phase3c2c·effects·render-queue)
+│   └── auto-schedule/ comment-reply/ carol*/ nola/ swingcat/ …  · 예약·업로드·댓글 도우미
+├── legacy/                      🗄 옛 비주얼라이저 (참고용)
 ├── data/                        📦 곡 파일 캐시 + 렌더 출력 (gitignore)
 ├── assets/                      🎨 폰트 / Loop 영상 / 템플릿
 ├── .env.local                   🔑 Supabase / Gemini 키 (gitignore)
-├── start-jazz.bat / .command    ▶️ 실행 스크립트
+├── start-jazz.bat / .command    ▶️ 실행 스크립트 (윈도우 bat → pjl-start.ps1)
 └── package.json                 · "type":"module", Node 18+
 ```
 
@@ -45,7 +50,7 @@ premium-jazz-lounge/
 | DB | Supabase Postgres (jhsdw123 인스턴스, quiz/stock 과 공유) |
 | Storage | **Cloudflare R2** (S3 호환) bucket `pjl-jazz-tracks` (private, signed URL). DB 만 Supabase 유지 |
 | LLM | Gemini 2.5-flash (`gemini-2.5-flash`) — 무료 tier 15 RPM |
-| 영상 | Remotion (Phase 4 부터) — port 3001 studio |
+| 영상 | 패널 Studio 탭이 브라우저에서 canvas + WebCodecs 로 녹화 → mp4 (Remotion 은 Phase 4-D-1 에서 제거, `video/` 폴더 없음) |
 | 분석 | ffprobe + silencedetect (시스템 ffmpeg 필요) |
 | 프론트 | vanilla JS + CSS (다크 배경 + gold accent), 빌드 도구 없음 |
 
@@ -78,9 +83,6 @@ premium-jazz-lounge/
 npm run dev
 # 또는: ./start-jazz.command  (Mac)
 #       start-jazz.bat        (Windows)
-
-# Remotion Studio (Phase 4 부터, port 3001)
-npm run studio
 
 # 헬스체크
 curl http://localhost:4001/api/health
@@ -115,7 +117,7 @@ node tools/verify-vocals.mjs         # 플래그 구간을 [스템+원곡] 으�
 5. **`.env.local` 자동 로드는 `lib/supabase.mjs` 에서 절대경로로 처리.** CWD 무관하게 동작해야 함 (cron / 다른 폴더에서 require 되어도). `process.env` 를 다른 모듈에서 읽기 전에 이 모듈이 import 되어야 함 (ESM 호이스팅 활용).
 6. **`file_hash` 중복 검사는 항상 `is_active=true` 조건과 같이.** 삭제된 (soft-delete) 트랙과 충돌 방지.
 7. **Supabase nested embed (`select: '*, title:pjl_titles(*)'`) 와 RPC 동시 호출 금지.** 둘 중 하나만. 같이 쓰면 silently 빈 결과 반환됨 → 2-step query 로.
-8. **MIME `application/octet-stream` fallback 처리.** Windows curl 이 audio 파일에 octet-stream 을 줌 → `fileFilter` 에서 확장자로 fallback (`AUDIO_EXTS` 리스트, `server.mjs:115`).
+8. **MIME `application/octet-stream` fallback 처리.** Windows curl 이 audio 파일에 octet-stream 을 줌 → `fileFilter` 에서 확장자로 fallback (`AUDIO_EXTS` 리스트, `server.mjs:153`).
 9. **미리보기 = 녹화: 화면에 그리는 코드는 컴포넌트당 하나.** Template Editor 와 Studio(=mp4) 는 **같은 canvas 렌더러**를 쓴다 — `text-renderer.js`(text) · `now-playing-animations.js`(drawStateOnCanvas) · `playlist-renderer.js` · `clock-renderer.js` · `visualizer-styles.js` · `text-panel.js` · `effects-renderer.js`(이펙트 필터 — 비·눈·보케 등, `config_json.effects`. 에디터는 이펙트마다 canvas + CSS mix-blend-mode, Studio 는 `drawEffectsOnto` — 둘 다 '투명 레이어에 그린 뒤 blend·opacity 로 얹기'. 시험: `node tools/test-effects.mjs <폴더>`). 에디터에서 CSS/DOM 으로 "비슷하게" 흉내 내지 말 것 (2026-09-20 에 자간·줄바꿈·글로우·NowPlaying 크기가 어긋났던 원인). 에디터 컴포넌트 내용은 `.te-world` 안에 **1920×1080 기준 실제 px** 로 만들고 통째로 `scale()` — px 값에 배율을 손으로 곱하지 않는다. custom 비주얼라이저 목록은 `isCustomStyle` 한 곳. 새 컴포넌트/속성을 넣으면 에디터·Studio 양쪽이 같은 함수로 그리는지 확인.
 
 10. **배경 루프 영상은 R2 에 안 올린다 — 로컬 폴더 `~/Desktop/PJLLoopvideo`** (윈도우 `C:\Users\User\Desktop\PJLLoopvideo`, 맥은 `~/PJLLoopvideo` 를 가리키는 바로가기). 윈도우 PC 와 맥북의 이 폴더는 **Syncthing** 으로 맞춘다(`.stignore` 로 `30분완성본`·`.cache` 제외) — "사용됨" 판정이 파일 수정 시각을 보므로 루프를 손으로 복사하지 말 것. 맥 설치·차이점은 `SETUP_MAC.md`. (UHD 300MB 를 올리면 15분.) 템플릿엔 `config_json.backgroundVideo = { key }` 만 저장. 짝은 파일 이름으로 묶는다: `PJL-Loop-007.mp4`(원본, ClipLoop Studio) + `PJL-Loop-007_….mp4`(Topaz 업스케일본) → 업스케일본을 쓴다. 고르면 `lib/loop-videos.mjs` 가 1080p·프레임마다 키프레임인 재생용 사본을 `.cache` 에 굽고, 에디터·Studio 는 `loop-video.js`(WebCodecs) 하나로 튼다 — `<video loop>` 금지(이음새에서 멈칫). 영상 배경으로 녹화할 땐 캡처 루프가 프레임마다 직접 그린다(`studio._captureDriven`) — 배경 그림 템플릿은 예전 경로 그대로. 고르기 창의 "✓ 사용됨" 은 따로 적는 기록이 아니다 — `GET /api/loops` 가 mp4 까지 나온(done/uploaded) `pjl_video_projects.template_json.backgroundVideo.key` 를 모아 붙인다(새 테이블 없음).
@@ -147,4 +149,4 @@ node tools/verify-vocals.mjs         # 플래그 구간을 [스템+원곡] 으�
 
 ## 다음 작업
 
-`HANDOFF_NOTE.md` 참고. 현재는 Phase 3 (Pool 탭) 100% 완료, **Phase 4 (Builder 탭) 진입 직전.**
+`HANDOFF_NOTE.md` 참고 — 단 이 노트는 2026-04-30 이후 갱신되지 않았다(Phase 4 Builder·Studio·Uploader 는 그 뒤 완성됨). 최근 상황은 `작업일지.md` 맨 아래(최신 날짜)를 본다.
